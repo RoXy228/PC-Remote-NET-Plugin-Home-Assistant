@@ -127,45 +127,108 @@ class Profile:
 
 
 def validate_callback_profile(data: dict[str, Any]) -> None:
-    """Validate the credential-bearing object sent by the Windows bridge."""
+    """Validate the encrypted callback payload sent by the Windows pairing bridge."""
     if not isinstance(data, dict):
         raise ValueError("В callback отсутствует профиль")
+
+    fingerprint = "".join(ch for ch in str(data.get("tls_fingerprint") or "") if ch.isalnum())
+    if len(fingerprint) != 64 or any(ch not in "0123456789abcdefABCDEF" for ch in fingerprint):
+        raise ValueError("TLS-отпечаток должен быть SHA-256")
+
+    device_id = str(data.get("device_id") or "").strip()
+    if not device_id or len(device_id) > 128:
+        raise ValueError("Некорректный device_id")
+
+    required = ("encrypted_transport_key", "iv", "tag", "ephemeral_public_key")
+    missing = [key for key in required if not str(data.get(key) or "").strip()]
+    if missing:
+        raise ValueError(f"Callback должен использовать зашифрованный обмен ключами (ECDH/AES-GCM). Отсутствуют: {', '.join(missing)}")
+
+    # Запрещаем открытые постоянные ключи в pairing callback
+    if any(k in data and bool(str(data[k] or "").strip()) for k in ("device_private_key", "transport_key")):
+        raise ValueError("Передача открытых ключей в callback запрещена")
+
+    try:
+        enc_bytes = base64.b64decode(str(data["encrypted_transport_key"]), validate=True)
+        iv_bytes = base64.b64decode(str(data["iv"]), validate=True)
+        tag_bytes = base64.b64decode(str(data["tag"]), validate=True)
+        pub_bytes = base64.b64decode(str(data["ephemeral_public_key"]), validate=True)
+    except (ValueError, binascii.Error) as exc:
+        raise ValueError("Поля шифрования callback должны быть валидным Base64") from exc
+
+    if len(iv_bytes) != 12:
+        raise ValueError("IV должен содержать ровно 12 байт")
+    if len(tag_bytes) != 16:
+        raise ValueError("Аутентификационный тег должен содержать ровно 16 байт")
+    if len(enc_bytes) != 32:
+        raise ValueError("Зашифрованный ключ должен содержать ровно 32 байта")
+
+    try:
+        serialization.load_der_public_key(pub_bytes)
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Некорректный эфемерный публичный ключ Windows") from exc
+
+    if "mac" in data and data["mac"] and not MAC_RE.match(str(data["mac"]).strip()):
+        raise ValueError("Некорректный MAC-адрес")
+    if "port" in data:
+        try:
+            port = int(data.get("port"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Некорректный порт PC Remote") from exc
+        if not 1 <= port <= 65535:
+            raise ValueError("Некорректный порт PC Remote")
+    if "wol_port" in data:
+        try:
+            wol_port = int(data.get("wol_port"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Некорректный WOL-порт") from exc
+        if not 1 <= wol_port <= 65535:
+            raise ValueError("Некорректный WOL-порт")
+def validate_stored_profile(data: dict[str, Any]) -> None:
+    """Validate a stored or imported profile containing complete persistent credentials."""
+    if not isinstance(data, dict):
+        raise ValueError("Профиль должен быть объектом")
+
+    fingerprint = "".join(ch for ch in str(data.get("tls_fingerprint") or "") if ch.isalnum())
+    if len(fingerprint) != 64 or any(ch not in "0123456789abcdefABCDEF" for ch in fingerprint):
+        raise ValueError("TLS-отпечаток должен быть SHA-256")
+
+    device_id = str(data.get("device_id") or "").strip()
+    if not device_id or len(device_id) > 128:
+        raise ValueError("Некорректный device_id")
+
     required = (
-        "device_id",
         "device_private_key",
         "device_public_key",
         "transport_key",
-        "tls_fingerprint",
     )
     missing = [key for key in required if not str(data.get(key) or "").strip()]
     if missing:
-        raise ValueError(f"В callback отсутствуют поля: {', '.join(missing)}")
-
-    fingerprint = "".join(ch for ch in str(data["tls_fingerprint"]) if ch.isalnum())
-    if len(fingerprint) != 64 or any(ch not in "0123456789abcdefABCDEF" for ch in fingerprint):
-        raise ValueError("TLS-отпечаток должен быть SHA-256")
+        raise ValueError(f"В профиле отсутствуют обязательные ключи: {', '.join(missing)}")
 
     try:
         transport = base64.b64decode(str(data["transport_key"]), validate=True)
         private_bytes = base64.b64decode(str(data["device_private_key"]), validate=True)
         public_bytes = base64.b64decode(str(data["device_public_key"]), validate=True)
     except (ValueError, binascii.Error) as exc:
-        raise ValueError("Ключи callback должны быть Base64") from exc
+        raise ValueError("Ключи профиля должны быть валидным Base64") from exc
+
     if len(transport) != 32:
-        raise ValueError("transport_key должен содержать 32 байта")
+        raise ValueError("transport_key должен содержать ровно 32 байта")
+
     try:
         private = serialization.load_der_private_key(private_bytes, password=None)
         public = serialization.load_der_public_key(public_bytes)
     except (ValueError, TypeError) as exc:
-        raise ValueError("Некорректный ключ устройства") from exc
+        raise ValueError("Некорректный формат ключей устройства") from exc
+
     if not hasattr(private, "public_key") or private.public_key().public_bytes(
         serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
     ) != public.public_bytes(
         serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
     ):
         raise ValueError("Приватный и публичный ключи не совпадают")
-    if not str(data.get("device_id") or "").strip():
-        raise ValueError("Некорректный device_id")
+
     if "mac" in data and data["mac"] and not MAC_RE.match(str(data["mac"]).strip()):
         raise ValueError("Некорректный MAC-адрес")
     if "port" in data:

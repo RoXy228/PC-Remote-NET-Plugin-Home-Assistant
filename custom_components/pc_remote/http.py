@@ -2,18 +2,92 @@
 
 from __future__ import annotations
 
+import base64
 import secrets
 import time
 import uuid
 from urllib.parse import urlencode
 
 from aiohttp import web
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from homeassistant.components.http import HomeAssistantView, require_admin
 
 from .const import DOMAIN, PAIRING_CHALLENGE_TTL
 from .manager import Manager
-from .models import Profile, SECRET_FIELDS, validate_callback_profile
+from .models import Profile, SECRET_FIELDS, validate_callback_profile, validate_stored_profile
 from .voice import VoiceConfigurationError, VoiceController, VoiceSetupRequired
+
+KDF_INFO_STRING = b"PC_REMOTE_PAIRING_KEY_EXCHANGE_V2"
+
+
+def _compute_legacy_pairing_code(challenge: str, pub_b64: str, ecdh_pub_b64: str) -> str:
+    """Temporary URI compatibility for Windows clients that still require a SAS."""
+    raw = f"{challenge}:{pub_b64}:{ecdh_pub_b64}".encode("utf-8")
+    digest = hashes.Hash(hashes.SHA256())
+    digest.update(raw)
+    value = digest.finalize()[:4].hex().upper()
+    return f"{value[:4]}-{value[4:]}"
+
+
+def _generate_identity_keypair() -> tuple[str, str]:
+    """Генерирует постоянную ключевую пару ECDSA P-256 для Home Assistant."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    priv_der = key.private_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    pub_der = key.public_key().public_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    return base64.b64encode(priv_der).decode("ascii"), base64.b64encode(pub_der).decode("ascii")
+
+
+def _generate_ephemeral_ecdh() -> tuple[ec.EllipticCurvePrivateKey, str]:
+    """Генерирует одноразовый ключ ECDH P-256 для защиты передачи транспортного ключа."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    pub_der = key.public_key().public_bytes(
+        encoding=serialization.Encoding.DER,
+        format=serialization.PublicFormat.SubjectPublicKeyInfo,
+    )
+    return key, base64.b64encode(pub_der).decode("ascii")
+
+
+def _decrypt_transport_key(
+    ecdh_private_key: ec.EllipticCurvePrivateKey,
+    win_ecdh_pub_b64: str,
+    challenge: str,
+    encrypted_key_b64: str,
+    iv_b64: str,
+    tag_b64: str,
+) -> str:
+    """Расшифровывает транспортный ключ с помощью ECDH + HKDF-SHA256 + AES-256-GCM."""
+    win_pub_der = base64.b64decode(win_ecdh_pub_b64)
+    win_pub_key = serialization.load_der_public_key(win_pub_der)
+    if not isinstance(win_pub_key, ec.EllipticCurvePublicKey):
+        raise ValueError("Открытый ключ Windows должен быть эллиптической кривой")
+
+    shared_secret = ecdh_private_key.exchange(ec.ECDH(), win_pub_key)
+    salt = challenge.encode("utf-8")
+    hkdf = HKDF(
+        algorithm=hashes.SHA256(),
+        length=32,
+        salt=salt,
+        info=KDF_INFO_STRING,
+    )
+    aes_key = hkdf.derive(shared_secret)
+
+    iv = base64.b64decode(iv_b64)
+    ciphertext = base64.b64decode(encrypted_key_b64)
+    tag = base64.b64decode(tag_b64)
+
+    aesgcm = AESGCM(aes_key)
+    raw_key = aesgcm.decrypt(iv, ciphertext + tag, None)
+    return base64.b64encode(raw_key).decode("ascii")
 
 
 def _error(message: str, status: int = 400) -> web.Response:
@@ -54,9 +128,6 @@ class PCRemoteView(HomeAssistantView):
                 }
             )
         if path == "export":
-            # Secret-bearing export is deliberately POST-only and requires a
-            # confirmation flag.  A normal GET can safely be used for backup
-            # previews and never includes credentials.
             return self.json(
                 {
                     "profiles": [profile.as_dict(False) for profile in store.profiles.values()],
@@ -107,8 +178,6 @@ class PCRemoteView(HomeAssistantView):
             if "yaml" in body:
                 if "manual_yaml" in body:
                     return _error("Передайте только одно из полей yaml или manual_yaml")
-                # ``yaml`` is the concise public UI spelling; retain
-                # ``manual_yaml`` for programmatic clients of the GET shape.
                 body = {**body, "manual_yaml": body["yaml"]}
                 body.pop("yaml")
             try:
@@ -151,28 +220,59 @@ class PCRemoteView(HomeAssistantView):
         if path == "challenge":
             now = time.time()
             challenges = data.setdefault("challenges", {})
-            for old, expiry in list(challenges.items()):
-                expiry_time = expiry["expires_at"] if isinstance(expiry, dict) else expiry
+            for old, rec in list(challenges.items()):
+                expiry_time = rec["expires_at"] if isinstance(rec, dict) else rec
                 if expiry_time <= now:
                     challenges.pop(old, None)
-            challenge = secrets.token_urlsafe(24)
+            challenge = secrets.token_urlsafe(32)
             requested_profile_id = body.get("pc_id")
             if requested_profile_id is not None and str(requested_profile_id) not in store.profiles:
                 return _error("Профиль для повторной привязки не найден", 404)
+
+            existing_profile = (
+                store.profiles.get(str(requested_profile_id))
+                if requested_profile_id is not None
+                else None
+            )
+
+            if (
+                existing_profile
+                and existing_profile.device_private_key
+                and existing_profile.device_public_key
+            ):
+                dev_priv_b64 = existing_profile.device_private_key
+                dev_pub_b64 = existing_profile.device_public_key
+                dev_id = existing_profile.device_id or f"ha_{secrets.token_hex(8)}"
+            else:
+                dev_priv_b64, dev_pub_b64 = _generate_identity_keypair()
+                dev_id = f"ha_{secrets.token_hex(8)}"
+
+            ecdh_priv, ecdh_pub_b64 = _generate_ephemeral_ecdh()
+            legacy_pairing_code = _compute_legacy_pairing_code(
+                challenge, dev_pub_b64, ecdh_pub_b64
+            )
             challenges[challenge] = {
                 "expires_at": now + PAIRING_CHALLENGE_TTL,
                 "profile_id": str(requested_profile_id) if requested_profile_id else None,
+                "device_id": dev_id,
+                "device_private_key": dev_priv_b64,
+                "device_public_key": dev_pub_b64,
+                "ecdh_private_key": ecdh_priv,
             }
-            # Build the callback from the URL the authenticated browser used.
-            # This works on installations where HA's external_url is unset or
-            # deliberately different from the local LAN address.
-            callback = (
-                f"{request.scheme}://{request.host}"
-                f"/api/pc_remote/callback/{challenge}"
-            )
-            pairing_uri = "pcremote://pair?" + urlencode(
-                {"callback": callback, "challenge": challenge}
-            )
+            origin = f"{request.scheme}://{request.host}"
+            callback = f"{origin}/api/pc_remote/callback/{challenge}"
+            pairing_params = {
+                "callback": callback,
+                "challenge": challenge,
+                "public_key": dev_pub_b64,
+                "ecdh_key": ecdh_pub_b64,
+                "device_id": dev_id,
+                "device_name": "Home Assistant",
+                "origin": origin,
+                # Keep older Windows builds pairable; the web panel never shows this.
+                "sas": legacy_pairing_code,
+            }
+            pairing_uri = "pcremote://pair?" + urlencode(pairing_params)
             return self.json(
                 {
                     "challenge": challenge,
@@ -213,19 +313,13 @@ class PCRemoteView(HomeAssistantView):
                     if any(present_secrets) and not all(present_secrets):
                         raise ValueError("Экспорт содержит неполный набор ключей")
                     if all(present_secrets):
-                        validate_callback_profile(raw)
+                        validate_stored_profile(raw)
                         prepared.append((Profile.from_dict(raw), True))
                         continue
-                    # A regular settings export is intentionally importable,
-                    # but it must never overwrite credentials.  Existing
-                    # paired profiles retain their keys; a new settings-only
-                    # profile is created as an unpaired template.
+
                     profile_id = str(raw.get("id") or "").strip()
                     existing = store.profiles.get(profile_id)
                     if existing is not None:
-                        # Work on a detached copy during validation.  If a
-                        # later profile is invalid, no live profile is
-                        # changed and the import remains all-or-nothing.
                         copied = Profile.from_dict(existing.as_dict(True))
                         copied.update_editable(raw)
                         prepared.append((copied, False))
@@ -248,7 +342,7 @@ class PCRemoteView(HomeAssistantView):
                 result = await manager.execute(body.get("pc_id"), command)
             except (ValueError, KeyError) as exc:
                 return _error(str(exc))
-            except Exception as exc:  # network/protocol error; don't expose a traceback
+            except Exception as exc:
                 return _error(str(exc) or "Не удалось выполнить команду", 502)
             return self.json({"ok": True, "response": result})
 
@@ -294,7 +388,14 @@ class PCRemoteView(HomeAssistantView):
             await data["store"].remove(profile_id)
         except KeyError:
             return _error("Профиль не найден", 404)
-        return self.json({"ok": True})
+        try:
+            voice_refresh = await data["voice"].async_refresh_after_profile_removal()
+        except Exception:
+            voice_refresh = {
+                "ok": False,
+                "message": "Профиль удалён, но голосовые сценарии не обновились. Примените их в панели PC Remote.",
+            }
+        return self.json({"ok": True, "voice_refresh": voice_refresh})
 
 
 class PairCallbackView(HomeAssistantView):
@@ -307,29 +408,53 @@ class PairCallbackView(HomeAssistantView):
     async def post(
         self, request: web.Request, challenge: str = "", **kwargs
     ) -> web.Response:
+        if request.content_length and request.content_length > 16384:
+            return _error("Тело запроса слишком большое", 413)
+
         data = request.app["hass"].data[DOMAIN]
-        # Pop before parsing/validating: a challenge is consumed by the first
-        # callback attempt and cannot be brute-forced or replayed.
+        # Однократное атомарное потребление challenge
         record = data.setdefault("challenges", {}).pop(challenge, None)
-        expires_at = record.get("expires_at") if isinstance(record, dict) else record
-        if not expires_at or expires_at < time.time():
+        if not record or not isinstance(record, dict):
+            return _error("Ссылка привязки недействительна, истекла или уже использована", 410)
+
+        expires_at = record.get("expires_at", 0)
+        if expires_at < time.time():
             return _error("Ссылка привязки истекла", 410)
+
         try:
             body = await _json_body(request)
-            if body.get("challenge") != challenge:
+            if str(body.get("challenge") or "").strip() != challenge:
                 raise ValueError("challenge в callback не совпадает")
-            profile_data = body.get("profile")
-            validate_callback_profile(profile_data)
-            # The browser/URI does not get to choose the storage identifier.
-            profile_data = dict(profile_data)
-            target_profile_id = record.get("profile_id") if isinstance(record, dict) else None
+
+            raw_profile = body.get("profile")
+            validate_callback_profile(raw_profile)
+            profile_data = dict(raw_profile)
+
+            if "ecdh_private_key" not in record:
+                raise ValueError("Отсутствует ключ расшифровки для текущего challenge")
+
+            decrypted_transport_key = _decrypt_transport_key(
+                record["ecdh_private_key"],
+                profile_data["ephemeral_public_key"],
+                challenge,
+                profile_data["encrypted_transport_key"],
+                profile_data["iv"],
+                profile_data["tag"],
+            )
+
+            # Привязываем параметры безопасности строго из сохранённой записи challenge
+            profile_data["transport_key"] = decrypted_transport_key
+            profile_data["device_id"] = record["device_id"]
+            profile_data["device_private_key"] = record["device_private_key"]
+            profile_data["device_public_key"] = record["device_public_key"]
+            for temp_key in ("encrypted_transport_key", "iv", "tag", "ephemeral_public_key"):
+                profile_data.pop(temp_key, None)
+
+            target_profile_id = record.get("profile_id")
             if target_profile_id:
-                existing = data["store"].profiles.get(target_profile_id)
+                existing = data["store"].profiles.get(str(target_profile_id))
                 if existing is None:
                     return _error("Профиль для повторной привязки не найден", 404)
-                # The bridge intentionally only sends connection credentials
-                # and discovered LAN values.  Preserve the user's display
-                # name and editable network/WOL choices on re-pairing.
                 profile = Profile.from_dict(existing.as_dict(True))
                 for field in (
                     "tls_fingerprint",
@@ -351,12 +476,12 @@ class PairCallbackView(HomeAssistantView):
                 profile_data.setdefault("external_ip", "")
                 profile = Profile.from_dict(profile_data)
                 profile.id = str(uuid.uuid4())
+
             await data["store"].upsert(profile)
-            # Existing entity platforms can subscribe to this signal; panel
-            # clients see the updated store immediately without a restart.
             return self.json({"ok": True, "id": profile.id})
         except (TypeError, ValueError) as exc:
             return _error(str(exc))
+
 
 
 async def async_setup_http(hass) -> None:

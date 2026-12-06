@@ -52,6 +52,7 @@ _TOP_LEVEL_RE: Final = re.compile(r"(?m)^[^\s#][^:]*:\s*(?:#.*)?$")
 _PACKAGES_RE: Final = re.compile(r"(?m)^\s+packages\s*:\s*(.*?)\s*(?:#.*)?$")
 _SOURCE_TEMPLATE: Final = "{{ entity_id | default('') }}"
 _ACCOUNT_TEMPLATE: Final = "{{ account | default('') }}"
+_PACKAGE_MARKER: Final = "# Этот файл создан и управляется интеграцией PC Remote."
 
 
 class VoiceConfigurationError(HomeAssistantError):
@@ -91,12 +92,6 @@ VOICE_ACTIONS: Final[dict[str, dict[str, Any]]] = {
         "dangerous": False,
         "requires_confirmation": False,
     },
-    "status": {
-        "label": "Проверить связь",
-        "command": "STATUS",
-        "dangerous": False,
-        "requires_confirmation": False,
-    },
     "cancel": {
         "label": "Отменить таймер ПК",
         "command": "CANCEL",
@@ -117,7 +112,7 @@ VOICE_ACTIONS: Final[dict[str, dict[str, Any]]] = {
     },
 }
 
-_SAFE_COMMANDS: Final = frozenset({"WAKE", "LOCK", "SCREEN_OFF", "STATUS", "CANCEL"})
+_SAFE_COMMANDS: Final = frozenset({"WAKE", "LOCK", "SCREEN_OFF", "CANCEL"})
 _DANGEROUS_COMMAND_RE: Final = re.compile(r"^(SHUTDOWN|REBOOT)(?::(15|30|60|90|120))?$")
 _ALLOWED_MANUAL_SERVICES: Final = frozenset(
     {
@@ -169,7 +164,6 @@ def _default_phrases(alias: str) -> dict[str, list[str]]:
         "wake": [f"разбуди {alias}"],
         "lock": [f"заблокируй {alias}"],
         "screen_off": [f"выключи экран {alias}"],
-        "status": [f"проверь {alias}"],
         "cancel": [f"отмени таймер {alias}"],
         "shutdown": [f"выключи {alias}"],
         "reboot": [f"перезагрузи {alias}"],
@@ -192,6 +186,7 @@ class VoiceController:
         self.store = store
         self.manager = manager
         self._pending: dict[str, PendingConfirmation] = {}
+        self._pending_lock = asyncio.Lock()
         self._file_lock = asyncio.Lock()
 
     @property
@@ -317,6 +312,31 @@ class VoiceController:
             )
             enabled = _bool(saved.get("enabled"), True)
             defaults = _default_phrases(alias)
+
+            def normalise_saved_phrases(raw_phrases: Any, *, field: str) -> list[str]:
+                if isinstance(raw_phrases, str):
+                    raw_phrases = [raw_phrases]
+                if not isinstance(raw_phrases, list):
+                    raise VoiceConfigurationError(f"{field} должны быть списком")
+                if len(raw_phrases) > 4:
+                    raise VoiceConfigurationError(
+                        f"Для {field.lower()} можно указать не более 4 вариантов"
+                    )
+                phrases: list[str] = []
+                for phrase in raw_phrases:
+                    normalised = _normalise_phrase(phrase, field=field)
+                    if normalised not in phrases:
+                        phrases.append(normalised)
+                return phrases
+
+            confirmation_phrases = normalise_saved_phrases(
+                saved.get("confirmation_phrases", [_confirmation_phrase(alias)]),
+                field="Фразы подтверждения",
+            )
+            decline_phrases = normalise_saved_phrases(
+                saved.get("decline_phrases", [_decline_phrase(alias)]),
+                field="Фразы отмены подтверждения",
+            )
             saved_actions = saved.get("actions", {})
             if not isinstance(saved_actions, dict):
                 raise VoiceConfigurationError("actions должен быть объектом")
@@ -340,9 +360,9 @@ class VoiceController:
                     raw_phrases = [raw_phrases]
                 if not isinstance(raw_phrases, list):
                     raise VoiceConfigurationError(f"Фразы действия {action_key} должны быть списком")
-                if len(raw_phrases) > 8:
+                if len(raw_phrases) > 4:
                     raise VoiceConfigurationError(
-                        f"У действия {action_key} может быть не более 8 фраз"
+                        f"У действия {action_key} может быть не более 4 фраз: основная и три дополнительных"
                     )
                 phrases: list[str] = []
                 for phrase in raw_phrases:
@@ -362,12 +382,26 @@ class VoiceController:
                         "Wake-on-LAN отключён или в профиле не указан MAC-адрес"
                     )
                 actions[action_key] = action
+            has_destructive_voice_action = enabled and any(
+                actions[action_key]["enabled"] and actions[action_key]["phrases"]
+                for action_key in ("shutdown", "reboot")
+            )
+            if has_destructive_voice_action and not confirmation_phrases:
+                raise VoiceConfigurationError(
+                    "Оставьте хотя бы одну фразу для подтверждения выключения или перезагрузки"
+                )
+            if has_destructive_voice_action and not decline_phrases:
+                raise VoiceConfigurationError(
+                    "Оставьте хотя бы одну фразу для отмены подтверждения"
+                )
             profiles.append(
                 {
                     "id": profile.id,
                     "display_name": profile.display_name,
                     "alias": alias,
                     "enabled": enabled,
+                    "confirmation_phrases": confirmation_phrases,
+                    "decline_phrases": decline_phrases,
                     "actions": actions,
                 }
             )
@@ -478,12 +512,14 @@ class VoiceController:
                 intent["extra_phrases"] = extras
             intents[phrase] = intent
 
+        any_dangerous_action = False
+
         for profile_settings in settings["profiles"]:
             if not profile_settings["enabled"]:
                 continue
             profile_id = profile_settings["id"]
             alias = profile_settings["alias"]
-            has_dangerous_action = False
+            has_dangerous = False
             for action_key, definition in VOICE_ACTIONS.items():
                 action_settings = profile_settings["actions"][action_key]
                 if not action_settings["enabled"]:
@@ -499,7 +535,7 @@ class VoiceController:
                     phrases[1:],
                 )
                 if definition["dangerous"]:
-                    has_dangerous_action = True
+                    has_dangerous = True
                     # Timers stay explicit.  An alternative trigger for the
                     # base command remains an extra phrase; timers use the
                     # primary phrase so every generated command is obvious.
@@ -509,29 +545,46 @@ class VoiceController:
                             "pc_remote.voice_command",
                             self._voice_data(profile_id, f"{command}:{minutes}"),
                         )
-            if has_dangerous_action:
+            if has_dangerous:
+                any_dangerous_action = True
+
+        if any_dangerous_action:
+            for profile_settings in settings["profiles"]:
+                if (
+                    not profile_settings["enabled"]
+                    or not any(
+                        profile_settings["actions"][action_key]["enabled"]
+                        and profile_settings["actions"][action_key]["phrases"]
+                        for action_key in ("shutdown", "reboot")
+                    )
+                ):
+                    continue
+                profile_id = profile_settings["id"]
+                confirmation_phrases = profile_settings["confirmation_phrases"]
+                decline_phrases = profile_settings["decline_phrases"]
                 add_intent(
-                    _confirmation_phrase(alias),
+                    confirmation_phrases[0],
                     "pc_remote.voice_confirm",
                     self._voice_data(profile_id),
+                    confirmation_phrases[1:],
                 )
                 add_intent(
-                    _decline_phrase(alias),
+                    decline_phrases[0],
                     "pc_remote.voice_cancel",
                     self._voice_data(profile_id),
+                    decline_phrases[1:],
                 )
 
-        if not intents:
-            raise VoiceConfigurationError("Нет включённых голосовых действий для генерации")
         return self._dump_package({"yandex_station_intents": {"intents": intents}})
 
     @staticmethod
-    def _voice_data(profile_id: str, command: str | None = None) -> dict[str, Any]:
+    def _voice_data(profile_id: str | None = None, command: str | None = None) -> dict[str, Any]:
         data: dict[str, Any] = {
-            "pc_id": profile_id,
             "source_entity_id": _SOURCE_TEMPLATE,
             "source_account": _ACCOUNT_TEMPLATE,
         }
+        if profile_id:
+            data["pc_id"] = profile_id
         if command:
             data["command"] = command
         return data
@@ -546,12 +599,18 @@ class VoiceController:
             width=120,
         )
         return (
-            "# Этот файл создан и управляется интеграцией PC Remote.\n"
+            f"{_PACKAGE_MARKER}\n"
             "# Изменения вручную в этом файле будут перезаписаны при применении из панели.\n"
             f"# Путь: {VOICE_PACKAGE_RELATIVE_PATH}\n\n{body}"
         )
 
-    def _validate_manual_yaml(self, yaml_text: str) -> dict[str, Any]:
+    def _validate_manual_yaml(
+        self,
+        yaml_text: str,
+        *,
+        allow_missing_profiles: bool = False,
+        allow_legacy_status: bool = False,
+    ) -> dict[str, Any]:
         if not yaml_text.strip():
             raise VoiceConfigurationError("В ручном режиме YAML не может быть пустым")
         try:
@@ -596,8 +655,16 @@ class VoiceController:
             action_data = action.get("data", {})
             if not isinstance(action_data, dict):
                 raise VoiceConfigurationError(f"data интента «{normalised}» должен быть объектом")
+            service = action["action"]
             profile_id = str(action_data.get("pc_id") or "").strip()
-            if not profile_id or profile_id not in self.store.profiles:
+            if service == "pc_remote.voice_command":
+                if not profile_id or (
+                    not allow_missing_profiles and profile_id not in self.store.profiles
+                ):
+                    raise VoiceConfigurationError(
+                        f"Интент «{normalised}» ссылается на несуществующий компьютер"
+                    )
+            elif profile_id and not allow_missing_profiles and profile_id not in self.store.profiles:
                 raise VoiceConfigurationError(
                     f"Интент «{normalised}» ссылается на несуществующий компьютер"
                 )
@@ -608,14 +675,14 @@ class VoiceController:
                     f"Интент «{normalised}» обязан передавать source_entity_id и "
                     "source_account через шаблоны, созданные интеграцией"
                 )
-            service = action["action"]
             command = action_data.get("command")
             if service == "pc_remote.voice_command":
                 if command is None:
                     raise VoiceConfigurationError(
                         f"Интент «{normalised}» должен содержать command"
                     )
-                self._voice_command(command)
+                if not (allow_legacy_status and str(command).strip().upper() == "STATUS"):
+                    self._voice_command(command)
             elif command is not None:
                 raise VoiceConfigurationError(
                     f"Интент «{normalised}» не должен передавать command"
@@ -623,9 +690,9 @@ class VoiceController:
             extra_phrases = intent.get("extra_phrases", [])
             if isinstance(extra_phrases, str):
                 extra_phrases = [extra_phrases]
-            if not isinstance(extra_phrases, list) or len(extra_phrases) > 8:
+            if not isinstance(extra_phrases, list) or len(extra_phrases) > 3:
                 raise VoiceConfigurationError(
-                    f"extra_phrases интента «{normalised}» должен быть списком до 8 фраз"
+                    f"extra_phrases интента «{normalised}» должен содержать не более 3 фраз"
                 )
             for extra in extra_phrases:
                 extra_normalised = _normalise_phrase(extra)
@@ -790,6 +857,52 @@ class VoiceController:
             os.chmod(temporary, original_mode)
         os.replace(temporary, path)
 
+    def _validate_package_replace_target_sync(self) -> None:
+        """Refuse to replace a package that is not exclusively owned by PC Remote."""
+        path = self._package_path
+        if not path.exists():
+            return
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            raise VoiceConfigurationError(
+                f"Не удалось проверить {VOICE_PACKAGE_RELATIVE_PATH}: {exc}"
+            ) from exc
+        if not text.lstrip("\ufeff").startswith(_PACKAGE_MARKER):
+            raise VoiceConfigurationError(
+                f"Файл {VOICE_PACKAGE_RELATIVE_PATH} уже существует без маркера PC Remote. "
+                "Он не будет перезаписан; сохраните его и перенесите нужные сценарии в панель."
+            )
+        try:
+            document = yaml.safe_load(text)
+        except yaml.YAMLError as exc:
+            raise VoiceConfigurationError(
+                f"Существующий {VOICE_PACKAGE_RELATIVE_PATH} содержит некорректный YAML: {exc}"
+            ) from exc
+        if not isinstance(document, dict) or set(document) != {"yandex_station_intents"}:
+            raise VoiceConfigurationError(
+                f"В {VOICE_PACKAGE_RELATIVE_PATH} найдены чужие разделы; файл не будет перезаписан."
+            )
+        component = document["yandex_station_intents"]
+        if not isinstance(component, dict) or set(component) != {"intents"}:
+            raise VoiceConfigurationError(
+                f"В {VOICE_PACKAGE_RELATIVE_PATH} найдены чужие настройки; файл не будет перезаписан."
+            )
+        intents = component["intents"]
+        if not isinstance(intents, dict):
+            raise VoiceConfigurationError(
+                f"В {VOICE_PACKAGE_RELATIVE_PATH} неверный список сценариев; файл не будет перезаписан."
+            )
+        if intents:
+            # Старые package-файлы могут ссылаться на уже удалённые профили и
+            # содержать голосовой STATUS. Это всё ещё наши сценарии, которые
+            # нужно безопасно заменить новым набором.
+            self._validate_manual_yaml(
+                text,
+                allow_missing_profiles=True,
+                allow_legacy_status=True,
+            )
+
     async def async_apply(self) -> dict[str, Any]:
         """Write the owned package and reload only Yandex.Station Intents."""
         state = await self.async_get_setup_state()
@@ -816,6 +929,9 @@ class VoiceController:
                 "действия или сократите число включённых компьютеров."
             )
         async with self._file_lock:
+            await self.hass.async_add_executor_job(
+                self._validate_package_replace_target_sync
+            )
             existing_titles, existing_phrases = await self.hass.async_add_executor_job(
                 self._existing_non_owned_intent_sets_sync
             )
@@ -879,6 +995,25 @@ class VoiceController:
             "message": message,
         }
 
+    async def async_refresh_after_profile_removal(self) -> dict[str, Any]:
+        """Remove managed voice scenarios that still reference a deleted profile."""
+        try:
+            settings = self._settings_from_raw()
+            if settings["mode"] != VOICE_MODE_MANAGED:
+                return {
+                    "ok": False,
+                    "skipped": True,
+                    "message": "Ручной YAML оставлен без изменений; удалите из него сценарии этого компьютера и примените конфигурацию.",
+                }
+            if not self._package_path.exists():
+                return {"ok": True, "skipped": True, "message": "Голосовой package ещё не создан."}
+            setup = await self.async_get_setup_state()
+            if not setup.get("ready"):
+                return {"ok": False, "skipped": True, "message": setup.get("message", "Packages не настроены.")}
+            return await self.async_apply()
+        except VoiceConfigurationError as exc:
+            return {"ok": False, "message": str(exc)}
+
     def _existing_non_owned_intent_sets_sync(self) -> tuple[set[str], set[str]]:
         """Get titles/triggers, excluding the current owned package file."""
         titles: set[str] = set()
@@ -903,12 +1038,41 @@ class VoiceController:
                         continue
         if self._package_path.exists():
             try:
-                owned_titles, owned_phrases = self._intent_sets_from_yaml(
+                # This file is owned by PC Remote. Parse only its intent names
+                # and triggers here: old generated actions may reference a
+                # profile that was replaced since the package was written.
+                previous = yaml.safe_load(
                     self._package_path.read_text(encoding="utf-8")
                 )
+                owned_titles: set[str] = set()
+                owned_phrases: set[str] = set()
+                previous_intents = (
+                    previous.get("yandex_station_intents", {}).get("intents", {})
+                    if isinstance(previous, dict)
+                    else {}
+                )
+                if isinstance(previous_intents, dict):
+                    for title, config in previous_intents.items():
+                        try:
+                            normalised_title = _normalise_phrase(title)
+                            owned_titles.add(normalised_title)
+                            owned_phrases.add(normalised_title)
+                            extras = (
+                                config.get("extra_phrases", [])
+                                if isinstance(config, dict)
+                                else []
+                            )
+                            if isinstance(extras, str):
+                                extras = [extras]
+                            if isinstance(extras, list):
+                                owned_phrases.update(
+                                    _normalise_phrase(extra) for extra in extras
+                                )
+                        except VoiceConfigurationError:
+                            continue
                 titles.difference_update(owned_titles)
                 phrases.difference_update(owned_phrases)
-            except (OSError, VoiceConfigurationError):
+            except (OSError, yaml.YAMLError):
                 # A malformed previous owned file must not make unrelated
                 # existing intent names disappear from collision detection.
                 pass
@@ -933,13 +1097,15 @@ class VoiceController:
     @staticmethod
     def _source_key(source_entity_id: Any, source_account: Any) -> str:
         entity = str(source_entity_id or "").strip().lower()
+        if not entity.startswith("media_player.") and entity:
+            entity = f"media_player.{entity}"
         account = str(source_account or "").strip().lower()
         # Both identifiers are included.  This prevents a confirmation from a
         # different station (or a different account) being accepted.
         return f"{account}\x1f{entity}"
 
-    def _pending_key(self, source_entity_id: Any, source_account: Any, profile_id: str) -> str:
-        return f"{self._source_key(source_entity_id, source_account)}\x1f{profile_id}"
+    def _pending_key(self, source_entity_id: Any, source_account: Any, profile_id: str | None = None) -> str:
+        return self._source_key(source_entity_id, source_account)
 
     def _prune_pending(self) -> None:
         now = time.monotonic()
@@ -979,11 +1145,13 @@ class VoiceController:
         """Require a real Station/account pair for destructive voice flows."""
         entity_id = str(source_entity_id or "").strip()
         account = str(source_account or "").strip()
-        if not entity_id.startswith("media_player.") or not account:
+        if not entity_id or not account:
             raise VoiceConfigurationError(
                 "Опасное голосовое действие требует источник Яндекс.Станции и аккаунт. "
                 "Используйте сгенерированный сценарий PC Remote, а не ручной вызов сервиса."
             )
+        if not entity_id.startswith("media_player."):
+            entity_id = f"media_player.{entity_id}"
         return entity_id, account
 
     async def async_command(
@@ -994,24 +1162,53 @@ class VoiceController:
         source_account: Any = "",
     ) -> dict[str, Any]:
         """Run a safe command or create a 15 second destructive-command hold."""
-        self._prune_pending()
-        profile = self._profile(profile_id)
+        try:
+            profile = self._profile(profile_id)
+        except VoiceConfigurationError:
+            text = (
+                "Этот голосовой сценарий связан с удалённым компьютером. "
+                "Обновите сценарии PC Remote в панели Home Assistant."
+            )
+            await self._async_say(source_entity_id, text)
+            return {"ok": False, "message": text}
         command = self._voice_command(command)
         if _DANGEROUS_COMMAND_RE.fullmatch(command):
             source_entity_id, source_account = self._require_confirmation_source(
                 source_entity_id, source_account
             )
-            key = self._pending_key(source_entity_id, source_account, profile.id)
-            self._pending[key] = PendingConfirmation(
-                profile_id=profile.id,
-                command=command,
-                expires_at=time.monotonic() + VOICE_CONFIRMATION_TTL,
-            )
-            text = (
-                f"Подтвердите действие для {profile.display_name}: скажите «"
-                f"{_confirmation_phrase(self._alias_for_profile(profile))}» в течение "
-                f"{VOICE_CONFIRMATION_TTL} секунд."
-            )
+            key = self._source_key(source_entity_id, source_account)
+            async with self._pending_lock:
+                self._prune_pending()
+                existing_pending = self._pending.get(key)
+                if existing_pending is not None and existing_pending.expires_at <= time.monotonic():
+                    self._pending.pop(key, None)
+                    existing_pending = None
+                if existing_pending is None:
+                    self._pending[key] = PendingConfirmation(
+                        profile_id=profile.id,
+                        command=command,
+                        expires_at=time.monotonic() + VOICE_CONFIRMATION_TTL,
+                    )
+            if existing_pending is not None:
+                pending_profile = None
+                try:
+                    pending_profile = self._profile(existing_pending.profile_id)
+                    text = self._confirmation_prompt(existing_pending.command, pending_profile)
+                except VoiceConfigurationError:
+                    text = "Уже ожидается подтверждение действия."
+                if pending_profile is not None:
+                    text = f"Уже ожидается действие. {text}"
+                await self._async_say(source_entity_id, text)
+                return {
+                    "pending": True,
+                    "conflict": True,
+                    "message": text,
+                    "pc_id": existing_pending.profile_id,
+                    "command": existing_pending.command,
+                    "expires_in": max(0, int(existing_pending.expires_at - time.monotonic())),
+                }
+
+            text = self._confirmation_prompt(command, profile)
             await self._async_say(source_entity_id, text)
             return {
                 "pending": True,
@@ -1039,30 +1236,53 @@ class VoiceController:
 
     async def async_confirm(
         self,
-        profile_id: str | None,
+        profile_id: str | None = None,
         source_entity_id: Any = "",
         source_account: Any = "",
         command: Any | None = None,
     ) -> dict[str, Any]:
         """Confirm only a pending action from this exact station/account."""
-        self._prune_pending()
-        profile = self._profile(profile_id)
         source_entity_id, source_account = self._require_confirmation_source(
             source_entity_id, source_account
         )
-        key = self._pending_key(source_entity_id, source_account, profile.id)
-        pending = self._pending.get(key)
+        key = self._source_key(source_entity_id, source_account)
+        async with self._pending_lock:
+            self._prune_pending()
+            pending = self._pending.get(key)
+            if pending is not None and pending.expires_at <= time.monotonic():
+                self._pending.pop(key, None)
+                pending = None
         if pending is None:
             await self._async_say(
                 source_entity_id,
-                f"Для {profile.display_name} нет ожидающего подтверждения.",
+                "Нет ожидающего действия для подтверждения.",
             )
-            raise VoiceConfigurationError("Нет ожидающего подтверждения для этого источника и компьютера")
-        if command is not None and self._voice_command(command) != pending.command:
-            raise VoiceConfigurationError("Команда подтверждения не совпадает с ожидающим действием")
-        # Consume first: duplicate station events must never execute a second
-        # shutdown/reboot if the reply reaches HA twice.
-        self._pending.pop(key, None)
+            return {"confirmed": False, "message": "Нет ожидающего действия"}
+
+        mismatch_message = ""
+        async with self._pending_lock:
+            current = self._pending.get(key)
+            if current is not pending:
+                raise VoiceConfigurationError("Ожидающее действие уже обработано")
+            if pending.expires_at <= time.monotonic():
+                self._pending.pop(key, None)
+                raise VoiceConfigurationError("Время подтверждения истекло")
+            if profile_id and profile_id != pending.profile_id:
+                try:
+                    pending_profile = self._profile(pending.profile_id)
+                    mismatch_message = self._confirmation_prompt(pending.command, pending_profile)
+                except VoiceConfigurationError:
+                    mismatch_message = "Ожидающее действие относится к другому компьютеру."
+            if mismatch_message:
+                profile = None
+            else:
+                if command is not None and self._voice_command(command) != pending.command:
+                    raise VoiceConfigurationError("Команда подтверждения не совпадает с ожидающим действием")
+                profile = self._profile(pending.profile_id)
+                self._pending.pop(key, None)
+        if mismatch_message:
+            await self._async_say(source_entity_id, mismatch_message)
+            return {"confirmed": False, "message": "Ожидающее действие относится к другому компьютеру"}
         try:
             await self.manager.execute(pending.profile_id, pending.command)
         except Exception as exc:
@@ -1080,26 +1300,51 @@ class VoiceController:
 
     async def async_cancel(
         self,
-        profile_id: str | None,
+        profile_id: str | None = None,
         source_entity_id: Any = "",
         source_account: Any = "",
     ) -> dict[str, Any]:
         """Cancel a voice confirmation; this is not the PC's timer CANCEL command."""
-        self._prune_pending()
-        profile = self._profile(profile_id)
         source_entity_id, source_account = self._require_confirmation_source(
             source_entity_id, source_account
         )
-        key = self._pending_key(source_entity_id, source_account, profile.id)
-        pending = self._pending.pop(key, None)
+        key = self._source_key(source_entity_id, source_account)
+        mismatch_message = ""
+        async with self._pending_lock:
+            self._prune_pending()
+            pending = self._pending.get(key)
+            if pending is not None and pending.expires_at <= time.monotonic():
+                self._pending.pop(key, None)
+                pending = None
         if pending is None:
             await self._async_say(
                 source_entity_id,
-                f"Для {profile.display_name} нет ожидающего подтверждения.",
+                "Нет ожидающего действия для отмены.",
             )
-            return {"cancelled": False, "pc_id": profile.id}
+            return {"cancelled": False}
+
+        async with self._pending_lock:
+            if self._pending.get(key) is not pending:
+                return {"cancelled": False}
+            if pending.expires_at <= time.monotonic():
+                self._pending.pop(key, None)
+                return {"cancelled": False}
+            if profile_id and profile_id != pending.profile_id:
+                try:
+                    pending_profile = self._profile(pending.profile_id)
+                    mismatch_message = self._confirmation_prompt(pending.command, pending_profile)
+                except VoiceConfigurationError:
+                    mismatch_message = "Ожидающее действие относится к другому компьютеру."
+                profile = None
+            else:
+                self._pending.pop(key, None)
+                profile = self._profile(pending.profile_id)
+        if mismatch_message:
+            await self._async_say(source_entity_id, mismatch_message)
+            return {"cancelled": False, "message": "Ожидающее действие относится к другому компьютеру"}
         await self._async_say(source_entity_id, f"Действие для {profile.display_name} отменено.")
         return {"cancelled": True, "pc_id": profile.id, "command": pending.command}
+
 
     async def _async_say(self, source_entity_id: Any, text: str) -> None:
         """Reply on the initiating Station when the integration exposes one."""
@@ -1136,6 +1381,33 @@ class VoiceController:
         return {
             "LOCK": f"Блокирую {name}.",
             "SCREEN_OFF": f"Выключаю экран {name}.",
-            "STATUS": f"Проверяю связь с {name}.",
             "CANCEL": f"Отменяю таймер {name}.",
         }.get(command, f"Команда для {name} выполнена.")
+
+    def _confirmation_prompt(self, command: str, profile: Profile) -> str:
+        """Read back the exact action and generated phrases before the timeout."""
+        alias = _default_alias(profile)
+        confirmation_phrases = [_confirmation_phrase(alias)]
+        decline_phrases = [_decline_phrase(alias)]
+        try:
+            for item in self._settings_from_raw()["profiles"]:
+                if item["id"] == profile.id:
+                    alias = item["alias"]
+                    confirmation_phrases = item["confirmation_phrases"]
+                    decline_phrases = item["decline_phrases"]
+                    break
+        except VoiceConfigurationError:
+            # A corrupt preference must not hide the action or its fallback phrases.
+            pass
+        action, _, minutes = command.partition(":")
+        verb = "выключение" if action == "SHUTDOWN" else "перезагрузку"
+        schedule = f" через {minutes} минут" if minutes else ""
+        confirmation_text = " или ".join(
+            f"«{phrase}»" for phrase in confirmation_phrases
+        )
+        decline_text = " или ".join(f"«{phrase}»" for phrase in decline_phrases)
+        return (
+            f"Подтвердите {verb} компьютера «{profile.display_name}»{schedule} фразой "
+            f"{confirmation_text}. Для отмены скажите "
+            f"{decline_text}. У вас 15 секунд."
+        )

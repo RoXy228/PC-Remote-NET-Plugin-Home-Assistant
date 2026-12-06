@@ -55,15 +55,17 @@ class PcRemotePanel extends HTMLElement {
       '<style>' +
       ':host{display:block;color:var(--primary-text-color);font-family:var(--primary-font-family,Roboto,Noto,sans-serif)}' +
       '*,*:before,*:after{box-sizing:border-box}' +
-      'main{max-width:1180px;margin:0 auto;padding:24px}' +
-      'h1,h2,h3,p{margin-top:0}h1{margin-bottom:8px;font-size:28px;font-weight:500}h2{margin:0;font-size:20px;font-weight:500}h3{margin-bottom:10px;font-size:16px;font-weight:500}' +
-      '.muted{color:var(--secondary-text-color)}.intro{max-width:820px;margin-bottom:20px;line-height:1.55}' +
+      'main{max-width:1320px;margin:0 auto;padding:28px}' +
+      'h1,h2,h3,h4,p{margin-top:0}h1{margin-bottom:8px;font-size:28px;font-weight:500;line-height:1.2}h2{margin:0;font-size:20px;font-weight:500}h3{margin-bottom:8px;font-size:16px;font-weight:500}h4{margin:0;font-size:14px;font-weight:500}' +
+      '.muted{color:var(--secondary-text-color);line-height:1.5}.intro{max-width:820px;margin-bottom:20px;line-height:1.55}' +
       '.toolbar,.button-row,.timer-row,.profile-header,.fields-grid{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.toolbar{margin-bottom:16px}.toolbar .spacer{flex:1 1 8px}' +
-      'button{min-height:38px;border:0;border-radius:8px;padding:0 14px;color:var(--primary-text-color);background:var(--secondary-background-color);font:inherit;cursor:pointer}button:hover:not(:disabled){background:var(--divider-color)}button:disabled{cursor:not-allowed;opacity:.55}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}button.primary{color:var(--text-primary-color,#fff);background:var(--primary-color)}button.danger{color:var(--text-primary-color,#fff);background:var(--error-color)}button.warning{color:var(--text-primary-color,#fff);background:var(--warning-color,#f4a000)}' +
-      '.notice{display:flex;align-items:flex-start;gap:10px;margin:0 0 16px;padding:12px 14px;border-radius:8px;border-left:4px solid var(--primary-color);background:var(--secondary-background-color);line-height:1.45}.notice[data-level="success"]{border-left-color:var(--success-color,#43a047)}.notice[data-level="error"]{border-left-color:var(--error-color)}.notice[data-level="warning"]{border-left-color:var(--warning-color,#f4a000)}.notice .pairing-link{display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border-radius:7px;color:var(--text-primary-color,#fff);background:var(--primary-color);font-weight:500;text-decoration:none;white-space:nowrap}.notice .pairing-link:hover{filter:brightness(1.1)}.notice[hidden],.voice-panel[hidden],.voice-accounts[hidden]{display:none}' +
-      '.windows-note{margin-bottom:16px;padding:12px 14px;border-radius:8px;background:var(--secondary-background-color);line-height:1.45}.profiles{display:grid;gap:16px}.profile-card,.empty-state,.voice-panel{border-radius:12px;background:var(--card-background-color,var(--primary-background-color));box-shadow:var(--ha-card-box-shadow,0 2px 4px rgba(0,0,0,.18))}.profile-card{overflow:hidden}.profile-content{padding:18px}.profile-header{justify-content:space-between;gap:16px;margin-bottom:14px}.badges{display:flex;flex-wrap:wrap;gap:8px}.badge{border-radius:999px;padding:4px 9px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:12px;white-space:nowrap}.badge.primary{color:var(--text-primary-color,#fff);background:var(--primary-color)}.badge.ok{color:var(--text-primary-color,#fff);background:var(--success-color,#43a047)}.badge.error{color:var(--text-primary-color,#fff);background:var(--error-color)}.profile-status{margin:0 0 14px;color:var(--secondary-text-color);font-size:14px;line-height:1.5}' +
-      'details{margin:16px 0;border-top:1px solid var(--divider-color);border-bottom:1px solid var(--divider-color)}summary{padding:14px 0;cursor:pointer;font-weight:500}.fields-grid{align-items:stretch;padding:0 0 16px}label.field{display:grid;flex:1 1 220px;gap:6px;color:var(--secondary-text-color);font-size:13px}label.field.checkbox-field{display:flex;align-items:center;gap:9px;padding-top:23px}input,select,textarea{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--divider-color);border-radius:6px;color:var(--primary-text-color);background:var(--primary-background-color);font:inherit}input[type="checkbox"],input[type="radio"]{width:auto;min-height:auto;accent-color:var(--primary-color)}input[readonly]{opacity:.75}.command-section{display:grid;gap:12px;margin-top:14px}.command-section+.command-section{padding-top:14px;border-top:1px solid var(--divider-color)}.timer-row select{width:auto;min-width:106px}.empty-state{padding:30px;text-align:center}.empty-state h2{margin-bottom:10px}.voice-panel{margin-top:16px;padding:18px}.voice-panel pre,.voice-panel textarea{overflow:auto;max-height:420px;margin:12px 0;padding:12px;border-radius:8px;background:var(--code-editor-background-color,var(--secondary-background-color));color:var(--primary-text-color);white-space:pre-wrap}.voice-panel textarea{display:block;min-height:280px;resize:vertical;white-space:pre;font-family:var(--code-font-family,monospace)}.voice-profile,.voice-accounts{padding:16px;border:1px solid var(--divider-color);border-radius:10px;margin:12px 0}.voice-account-list{display:grid;gap:8px}.voice-account-list label{display:flex;align-items:center;gap:9px}.voice-actions{display:grid;gap:10px;margin-top:12px}.voice-action{display:grid;grid-template-columns:minmax(150px,.75fr) minmax(170px,2fr);gap:10px;align-items:center}.voice-action label{display:flex;gap:8px;align-items:center}.setup-card{margin:12px 0;padding:14px;border:1px solid var(--warning-color,#f4a000);border-radius:8px}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;clip-path:inset(50%)}' +
-      '@media(max-width:600px){main{padding:16px}.toolbar .spacer{display:none}.toolbar>button{flex:1 1 160px}.profile-header{align-items:flex-start;flex-direction:column}.voice-action{grid-template-columns:1fr}button{flex:1 1 auto}}' +
+      'button{min-height:40px;border:1px solid var(--divider-color);border-radius:8px;padding:0 16px;color:var(--primary-text-color);background:var(--secondary-background-color);font:inherit;cursor:pointer;transition:background-color 140ms ease,border-color 140ms ease}button:hover:not(:disabled){background:var(--divider-color)}button:disabled{cursor:not-allowed;opacity:.55}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}button.primary{border-color:var(--primary-color);color:var(--text-primary-color,#fff);background:var(--primary-color)}button.primary:hover:not(:disabled){filter:brightness(1.06)}button.danger{border-color:var(--error-color);color:var(--text-primary-color,#fff);background:var(--error-color)}button.warning{border-color:var(--warning-color,#f4a000);color:var(--text-primary-color,#fff);background:var(--warning-color,#f4a000)}' +
+      '.notice{display:flex;align-items:flex-start;gap:12px;margin:0 0 16px;padding:14px 16px;border:1px solid var(--divider-color);border-left:4px solid var(--primary-color);border-radius:10px;background:var(--card-background-color,var(--primary-background-color));line-height:1.5}.notice[data-level="success"]{border-left-color:var(--success-color,#43a047)}.notice[data-level="error"]{border-left-color:var(--error-color)}.notice[data-level="warning"]{border-left-color:var(--warning-color,#f4a000)}.notice .pairing-link{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:8px;color:var(--text-primary-color,#fff);background:var(--primary-color);font-weight:500;text-decoration:none;white-space:nowrap}.notice[hidden],.voice-panel[hidden],.voice-accounts[hidden]{display:none}' +
+      '.windows-note{margin-bottom:16px;padding:16px;border:1px solid var(--divider-color);border-radius:10px;background:var(--card-background-color,var(--primary-background-color));line-height:1.5}.profiles{display:grid;gap:16px}.profile-card,.empty-state,.voice-panel{border:1px solid var(--divider-color);border-radius:14px;background:var(--card-background-color,var(--primary-background-color))}.profile-card{overflow:hidden}.profile-content{padding:20px}.profile-header{justify-content:space-between;gap:16px;margin-bottom:12px}.badges{display:flex;flex-wrap:wrap;gap:8px}.badge{display:inline-flex;align-items:center;gap:8px;border-radius:8px;padding:6px 10px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:12px;white-space:nowrap}.badge.primary{color:var(--text-primary-color,#fff);background:var(--primary-color)}.badge.ok{color:var(--primary-text-color);background:var(--secondary-background-color)}.badge.error{color:var(--error-color);background:var(--secondary-background-color)}.badge.ok:before,.badge.error:before,.badge.connection:before{width:8px;height:8px;border-radius:50%;background:var(--success-color,#43a047);content:""}.badge.error:before{background:var(--error-color)}.badge.connection:before{background:var(--secondary-text-color)}.profile-status{margin:0 0 12px;color:var(--secondary-text-color);font-size:14px;line-height:1.5}' +
+      'details{margin:16px 0;border-top:1px solid var(--divider-color);border-bottom:1px solid var(--divider-color)}summary{padding:14px 0;cursor:pointer;font-weight:500}.fields-grid{align-items:stretch;padding:0 0 16px}label.field{display:grid;flex:1 1 220px;gap:8px;color:var(--secondary-text-color);font-size:13px}label.field.checkbox-field{display:flex;align-items:center;gap:10px;padding-top:22px}input,select,textarea{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--divider-color);border-radius:8px;color:var(--primary-text-color);background:var(--primary-background-color);font:inherit}input[type="checkbox"],input[type="radio"]{width:auto;min-height:auto;accent-color:var(--primary-color)}input[readonly]{opacity:.75}.command-section{display:grid;gap:12px;margin-top:20px}.command-section+.command-section{padding-top:20px;border-top:1px solid var(--divider-color)}.command-section h3{margin:0}.timer-row select{width:auto;min-width:112px}.empty-state{padding:32px;text-align:left}.empty-state h2{margin-bottom:8px}.voice-panel{margin-top:16px;overflow:hidden}.voice-panel pre,.voice-panel textarea{overflow:auto;max-height:420px;margin:12px 0;padding:12px;border:1px solid var(--divider-color);border-radius:8px;background:var(--code-editor-background-color,var(--secondary-background-color));color:var(--primary-text-color);white-space:pre-wrap}.voice-panel textarea{display:block;min-height:280px;resize:vertical;white-space:pre;font-family:var(--code-font-family,monospace)}.voice-panel>.profile-content{padding:24px}.voice-heading{margin-bottom:20px}.voice-heading p{max-width:780px;margin:8px 0 0}.voice-status{display:flex;align-items:center;gap:10px;margin:0 0 20px;padding:12px 16px;border:1px solid var(--divider-color);border-radius:10px;background:var(--secondary-background-color)}.voice-status-dot{width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:var(--warning-color,#f4a000)}.voice-status-dot.ready{background:var(--success-color,#43a047)}.voice-step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:16px;padding:20px 0;border-top:1px solid var(--divider-color)}.step-index{display:grid;width:32px;height:32px;place-items:center;border:1px solid var(--primary-color);border-radius:50%;color:var(--primary-color);font-size:14px;font-variant-numeric:tabular-nums}.step-body>p{margin:0 0 16px}.voice-accounts,.voice-profile{margin:12px 0 0;padding:16px;border:1px solid var(--divider-color);border-radius:10px;background:var(--primary-background-color)}.voice-accounts h4{margin-bottom:6px}.voice-account-list{display:flex;flex-wrap:wrap;gap:8px}.voice-account-list label{display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 12px;border:1px solid var(--divider-color);border-radius:8px;background:var(--secondary-background-color);cursor:pointer}.voice-account-list label:has(input:checked){border-color:var(--primary-color)}.voice-profile-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}.voice-profile-heading h4{font-size:16px}.voice-profile-heading p{margin:4px 0 0}.voice-profile .fields-grid{padding:12px 0 4px}.voice-profile label.field{flex:1 1 240px}.voice-profile .checkbox-field{padding:0!important}.voice-actions{display:grid;gap:20px;margin-top:16px}.voice-action-group{display:grid;gap:10px}.voice-action-group>p{margin:0 0 2px}.voice-action-list{display:grid;gap:8px}.voice-action{display:grid;grid-template-columns:minmax(190px,.72fr) minmax(260px,1.28fr);gap:12px;align-items:start;padding:12px;border:1px solid var(--divider-color);border-radius:10px;background:var(--secondary-background-color)}.voice-action.confirmation{border-left:3px solid var(--warning-color,#f4a000)}.voice-action label{display:flex;gap:10px;align-items:center;min-height:40px;color:var(--primary-text-color);font-size:14px}.voice-action textarea{min-height:64px;margin:0}.voice-action-help{grid-column:2;color:var(--secondary-text-color);font-size:12px;line-height:1.4}.voice-advanced{margin:16px 0 0;border-bottom:0}.voice-advanced>summary{padding:16px 0}.voice-advanced .button-row{margin:12px 0}.voice-apply{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin:16px 0 0;padding:20px 0 0;border-top:1px solid var(--divider-color)}.voice-apply p{margin:0}.voice-apply button{min-height:44px}.setup-card{margin:12px 0;padding:16px;border:1px solid var(--warning-color,#f4a000);border-left-width:4px;border-radius:10px;background:var(--secondary-background-color)}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;clip-path:inset(50%)}' +
+      '.voice-confirmation-settings{display:grid;gap:10px;margin-top:4px;padding:16px;border:1px solid var(--divider-color);border-radius:10px;background:var(--primary-background-color)}.voice-confirmation-settings h4,.voice-confirmation-settings>p{margin:0}' +
+      '@media(max-width:720px){main{padding:16px}.toolbar .spacer{display:none}.toolbar>button{flex:1 1 144px}.profile-header{align-items:flex-start;flex-direction:column}.voice-panel>.profile-content{padding:16px}.voice-step{grid-template-columns:28px minmax(0,1fr);gap:12px;padding:16px 0}.step-index{width:28px;height:28px}.voice-action{grid-template-columns:1fr;gap:8px}.voice-action-help{grid-column:1}button{flex:1 1 auto}.voice-apply{align-items:stretch;flex-direction:column}.voice-apply button{width:100%}}' +
+      '.utility-menu{flex:0 1 auto;margin:0;border:0}.utility-menu>summary{min-height:40px;padding:9px 14px;border:1px solid var(--divider-color);border-radius:8px;list-style:none;white-space:nowrap}.utility-menu>summary::-webkit-details-marker{display:none}.utility-menu[open]{flex-basis:100%;padding:12px;border:1px solid var(--divider-color);border-radius:10px;background:var(--card-background-color,var(--primary-background-color))}.utility-menu[open]>summary{display:inline-flex;align-items:center;min-height:auto;padding:0;border:0}.utility-menu>p{margin:10px 0}.danger-zone{margin-top:20px;border:1px solid var(--divider-color);border-radius:10px;padding:0 12px 12px}.danger-zone>summary{padding:12px 0;color:var(--error-color);list-style:none}.danger-zone>summary::-webkit-details-marker{display:none}.danger-zone>p{margin:0 0 12px}.danger-zone>button{border-color:var(--error-color)}' +
       '</style>' +
       '<main>' +
       '<h1>PC Remote</h1>' +
@@ -71,11 +73,9 @@ class PcRemotePanel extends HTMLElement {
       '<div class="toolbar">' +
       '<button type="button" data-action="refresh">Обновить</button>' +
       '<button id="pair-button" class="primary" type="button" data-action="pair">Связать с этим ПК</button>' +
-      '<button type="button" data-action="show-voice">Алиса</button>' +
+      '<button type="button" data-action="show-voice">Настроить Алису</button>' +
       '<span class="spacer"></span>' +
-      '<button type="button" data-action="export">Экспорт</button>' +
-      '<button type="button" data-action="export-secrets">Экспорт с ключами</button>' +
-      '<button type="button" data-action="pick-import">Импорт</button>' +
+      '<details class="utility-menu"><summary>Импорт и экспорт</summary><p class="muted">Экспорт с ключами содержит секреты доступа. Храните этот файл в безопасном месте.</p><div class="button-row"><button type="button" data-action="export">Экспорт без ключей</button><button type="button" data-action="export-secrets">Экспорт с ключами</button><button type="button" data-action="pick-import">Импорт профилей</button></div></details>' +
       '<input id="import-file" class="visually-hidden" type="file" accept="application/json,.json">' +
       '</div>' +
       '<div id="windows-note" class="windows-note" hidden></div>' +
@@ -83,23 +83,24 @@ class PcRemotePanel extends HTMLElement {
       '<section id="profiles" class="profiles" aria-live="polite"></section>' +
       '<section id="voice-panel" class="voice-panel profile-card" hidden>' +
       '<div class="profile-content">' +
-      '<div class="profile-header"><h2>Алиса</h2><button type="button" data-action="hide-voice">Закрыть</button></div>' +
-      '<p class="muted">Настройте фразы здесь или вручную в YAML. PC Remote изменяет только свой YAML-файл, затем Yandex.Station Intents синхронизирует сценарии.</p>' +
+      '<div class="profile-header voice-heading"><div><h2>Настройка Алисы</h2><p class="muted">Выберите аккаунт, настройте команды и примените их. Сценарии других интеграций останутся без изменений.</p></div><button type="button" data-action="hide-voice">Закрыть</button></div>' +
       '<div id="voice-setup" class="setup-card" hidden><strong>Нужна однократная подготовка Home Assistant.</strong><p id="voice-setup-text" class="muted"></p><button type="button" data-action="voice-setup" class="warning">Подготовить голосовую конфигурацию</button></div>' +
-      '<div id="voice-status" class="muted"></div>' +
-      '<section id="voice-accounts" class="voice-accounts" hidden><h3>Аккаунты Яндекса</h3><p class="muted">Выберите аккаунты, которым разрешены эти голосовые сценарии. Не выбранный аккаунт не сможет выполнить команду.</p><div id="voice-account-list" class="voice-account-list"></div></section>' +
-      '<div class="button-row" role="radiogroup" aria-label="Способ редактирования голосовых команд">' +
-      '<label class="field checkbox-field"><input type="radio" name="voice-mode" value="managed" checked> Настройка в панели</label>' +
-      '<label class="field checkbox-field"><input type="radio" name="voice-mode" value="manual"> Ручной YAML</label>' +
+      '<div class="voice-status" role="status" aria-live="polite"><span id="voice-status-dot" class="voice-status-dot"></span><span id="voice-status"></span></div>' +
+      '<section class="voice-step"><span class="step-index" aria-hidden="true">1</span><div class="step-body"><h3>Аккаунт Яндекса</h3><p class="muted">Отметьте аккаунт, через который Алиса должна принимать команды.</p><section id="voice-accounts" class="voice-accounts" hidden><h4>Доступные аккаунты</h4><div id="voice-account-list" class="voice-account-list"></div></section></div></section>' +
+      '<section class="voice-step"><span class="step-index" aria-hidden="true">2</span><div class="step-body"><h3>Компьютер и команды</h3><p class="muted">Оставьте готовые фразы или замените их своими. Одна команда может иметь до четырёх фраз, по одной на строку.</p><div id="voice-managed"><div id="voice-profiles"></div></div><div id="voice-manual" hidden><label class="field">Сценарии только для PC Remote<textarea id="voice-manual-yaml" spellcheck="false" aria-label="Ручные сценарии PC Remote"></textarea></label><p class="muted">Укажите раздел yandex_station_intents. Этот файл относится только к PC Remote: не добавляйте сюда настройки других интеграций.</p></div></div></section>' +
+      '<section class="voice-step"><span class="step-index" aria-hidden="true">3</span><div class="step-body"><h3>Сохранение</h3><p class="muted">Изменения попадут в сценарии PC Remote и будут отправлены Яндексу на синхронизацию.</p><div class="voice-apply"><p class="muted">Для выключения и перезагрузки Алиса попросит отдельную голосовую фразу.</p><button type="button" data-action="voice-apply" class="primary">Сохранить и применить сценарии</button></div></div></section>' +
+      '<details class="voice-advanced" data-voice-advanced><summary>Дополнительные настройки</summary>' +
+      '<div class="button-row" role="radiogroup" aria-label="Способ редактирования команд">' +
+      '<label class="field checkbox-field"><input type="radio" name="voice-mode" value="managed" checked> Обычная настройка</label>' +
+      '<label class="field checkbox-field"><input type="radio" name="voice-mode" value="manual"> Ручное редактирование сценариев</label>' +
       '</div>' +
-      '<div id="voice-managed"><div id="voice-profiles"></div></div>' +
-      '<div id="voice-manual" hidden><label class="field">YAML сценариев PC Remote<textarea id="voice-manual-yaml" spellcheck="false" aria-label="Ручной YAML для голосовых сценариев"></textarea></label><p class="muted">Укажите полный раздел <code>yandex_station_intents: intents:</code>. Этот файл относится только к PC Remote: не добавляйте токены, ключи или другие разделы Home Assistant.</p></div>' +
+      '<p class="muted">Ручной режим предназначен для пользователей, которые хотят самостоятельно менять структуру своих сценариев.</p>' +
       '<div class="button-row">' +
-      '<button type="button" data-action="voice-preview">Предпросмотр YAML</button>' +
-      '<button type="button" data-action="voice-copy">Копировать YAML</button>' +
-      '<button type="button" data-action="voice-save">Сохранить</button>' +
-      '<button type="button" data-action="voice-apply" class="primary">Применить и синхронизировать</button>' +
+      '<button type="button" data-action="voice-preview">Посмотреть результат</button>' +
+      '<button type="button" data-action="voice-copy">Скопировать сценарии</button>' +
+      '<button type="button" data-action="voice-save">Сохранить без применения</button>' +
       '</div>' +
+      '</details>' +
       '<pre id="voice-preview-output" hidden></pre>' +
       '</div>' +
       '</section>' +
@@ -121,7 +122,24 @@ class PcRemotePanel extends HTMLElement {
           this._voice.accounts = draft.accounts;
         }
         this._voiceMode = input.value === "manual" ? "manual" : "managed";
+        this._root.querySelector("[data-voice-advanced]").open = true;
         this._renderVoice();
+      } else if (input instanceof HTMLInputElement && input.hasAttribute("data-voice-account")) {
+        const accounts = this._root.querySelectorAll("[data-voice-account]");
+        const selected = Array.from(accounts).filter((item) => item.checked).length;
+        const ready = this._voice?.setup?.ready !== false;
+        const status = this._root.querySelector("#voice-status");
+        const dot = this._root.querySelector("#voice-status-dot");
+        const button = this._root.querySelector('[data-action="voice-apply"]');
+        if (selected) {
+          status.textContent = selected === 1
+            ? "Аккаунт выбран. Можно настроить команды."
+            : "Выбрано аккаунтов: " + selected + ". Команды будут доступны в каждом из них.";
+        } else {
+          status.textContent = "Выберите хотя бы один аккаунт, чтобы продолжить.";
+        }
+        dot.classList.toggle("ready", ready && selected > 0);
+        button.disabled = !ready || selected === 0 || !this._voice?.profiles?.length;
       }
     });
     this._root.querySelector("#import-file").addEventListener("change", this._onImportChange);
@@ -298,14 +316,16 @@ class PcRemotePanel extends HTMLElement {
     const notice = this._root.querySelector("#notice");
     notice.replaceChildren();
 
+    const content = document.createElement("div");
     const text = document.createElement("span");
     text.textContent = message + " Если PC Remote.NET не открылся автоматически, нажмите кнопку справа.";
+    content.append(text);
     const link = document.createElement("a");
     link.className = "pairing-link";
     link.href = pairingUri;
     link.textContent = "Открыть PC Remote";
     link.setAttribute("aria-label", "Открыть PC Remote.NET для подтверждения привязки");
-    notice.append(text, link);
+    notice.append(content, link);
     notice.dataset.level = "info";
     notice.hidden = false;
   }
@@ -388,7 +408,18 @@ class PcRemotePanel extends HTMLElement {
 
     const status = document.createElement("p");
     status.className = "profile-status";
-    const lastAction = profile.last_action ? "Последнее действие: " + profile.last_action + "." : "Действия ещё не выполнялись.";
+    const actionLabels = {
+      STATUS: "Проверка связи",
+      WAKE: "Включение",
+      LOCK: "Блокировка",
+      SCREEN_OFF: "Выключение экрана",
+      SHUTDOWN: "Выключение",
+      REBOOT: "Перезагрузка",
+      CANCEL: "Отмена таймера",
+    };
+    const lastAction = profile.last_action
+      ? "Последнее действие: " + (actionLabels[profile.last_action] || profile.last_action) + "."
+      : "Пока ещё не отправляли команды.";
     const lastError = profile.last_error ? " Последняя ошибка: " + profile.last_error : "";
     status.textContent = lastAction + lastError;
     content.append(status);
@@ -465,11 +496,14 @@ class PcRemotePanel extends HTMLElement {
     power.append(timerRow);
     content.append(power);
 
-    const deleteSection = this._section("Удаление");
+    const deleteSection = document.createElement("details");
+    deleteSection.className = "danger-zone";
+    const deleteTitle = document.createElement("summary");
+    deleteTitle.textContent = "Удалить компьютер";
     const deleteNote = document.createElement("p");
     deleteNote.className = "muted";
-    deleteNote.textContent = "Удаление стирает этот профиль из Home Assistant. Повторная привязка потребует подтверждения на Windows-компьютере.";
-    deleteSection.append(deleteNote, this._button("Удалить компьютер", "delete-profile", "", "danger", false));
+    deleteNote.textContent = "Профиль и его настройки будут удалены из Home Assistant. Для повторного подключения потребуется подтверждение на компьютере.";
+    deleteSection.append(deleteTitle, deleteNote, this._button("Удалить профиль", "delete-profile", "", "danger", false));
     content.append(deleteSection);
 
     return card;
@@ -628,9 +662,17 @@ class PcRemotePanel extends HTMLElement {
     if (!window.confirm("Удалить профиль «" + name + "» из Home Assistant?")) {
       return;
     }
-    await this._api("DELETE", "pc_remote/profile/" + encodeURIComponent(target.id));
+    const result = await this._api("DELETE", "pc_remote/profile/" + encodeURIComponent(target.id));
     await this._loadProfiles();
-    this._setNotice("Профиль «" + name + "» удалён.", "success");
+    const voiceRefresh = result?.voice_refresh;
+    if (voiceRefresh && voiceRefresh.ok === false) {
+      this._setNotice(
+        "Профиль «" + name + "» удалён. " + String(voiceRefresh.message || "Обновите голосовые сценарии PC Remote."),
+        "warning",
+      );
+    } else {
+      this._setNotice("Профиль «" + name + "» удалён.", "success");
+    }
   }
 
   async _repairProfile(button) {
@@ -726,7 +768,7 @@ class PcRemotePanel extends HTMLElement {
       targetId
         ? "Подтвердите повторную привязку в PC Remote.NET. Этот профиль будет обновлён, новый компьютер создан не будет."
         : "Подтвердите открытие PC Remote.NET, затем подтвердите разрешение в его окне. Эта страница сама обновит список после успешной привязки.",
-      response.pairing_uri
+      response.pairing_uri,
     );
     this._beginPairingPoll();
     window.location.assign(response.pairing_uri);
@@ -834,17 +876,28 @@ class PcRemotePanel extends HTMLElement {
     );
 
     const status = this._root.querySelector("#voice-status");
-    status.textContent = voice.status || voice.last_message || (
-      ready
-        ? "Изменения применяются через Yandex.Station Intents."
-        : "Сначала подготовьте голосовую конфигурацию."
-    );
+    const availableAccounts = Array.isArray(voice.available_accounts) ? voice.available_accounts : [];
+    const selectedAccounts = Array.isArray(voice.accounts) ? voice.accounts : [];
+    const statusDot = this._root.querySelector("#voice-status-dot");
+    statusDot.classList.toggle("ready", ready && availableAccounts.length > 0 && selectedAccounts.length > 0);
+    if (!ready) {
+      status.textContent = "Сначала подготовьте Home Assistant по инструкции ниже.";
+    } else if (!availableAccounts.length) {
+      status.textContent = "Аккаунт Яндекса не найден. Добавьте интеграцию Yandex.Station Intents.";
+    } else if (!selectedAccounts.length) {
+      status.textContent = "Выберите хотя бы один аккаунт, чтобы продолжить.";
+    } else {
+      status.textContent = selectedAccounts.length === 1
+        ? "Аккаунт выбран. Можно настроить команды."
+        : "Выбрано аккаунтов: " + selectedAccounts.length + ". Команды будут доступны в каждом из них.";
+    }
 
     this._root.querySelectorAll('input[name="voice-mode"]').forEach((input) => {
       input.checked = input.value === this._voiceMode;
     });
     this._root.querySelector("#voice-managed").hidden = this._voiceMode !== "managed";
     this._root.querySelector("#voice-manual").hidden = this._voiceMode !== "manual";
+    this._root.querySelector("[data-voice-advanced]").open = this._voiceMode === "manual";
 
     this._renderVoiceAccounts(voice);
 
@@ -870,6 +923,11 @@ class PcRemotePanel extends HTMLElement {
       preview.textContent = "";
       preview.hidden = true;
     }
+    const applyButton = this._root.querySelector('[data-action="voice-apply"]');
+    applyButton.disabled = !ready || !availableAccounts.length || !selectedAccounts.length || !voice.profiles.length;
+    applyButton.title = applyButton.disabled
+      ? "Настройте packages, привяжите компьютер и выберите аккаунт Яндекса"
+      : "Сохранить и отправить сценарии PC Remote на синхронизацию";
   }
 
   _renderVoiceAccounts(voice) {
@@ -885,7 +943,7 @@ class PcRemotePanel extends HTMLElement {
     if (!available.length) {
       const warning = document.createElement("p");
       warning.className = "muted";
-      warning.textContent = "Не найден настроенный аккаунт Yandex.Station Intents. Добавьте и включите его, затем обновите эту страницу.";
+      warning.textContent = "Подключённый аккаунт пока не найден. Добавьте интеграцию Yandex.Station Intents в Home Assistant и нажмите «Обновить».";
       list.append(warning);
       return;
     }
@@ -911,25 +969,43 @@ class PcRemotePanel extends HTMLElement {
     card.className = "voice-profile";
     card.dataset.voiceProfileId = String(profile.id);
 
-    const title = document.createElement("h3");
+    const heading = document.createElement("div");
+    heading.className = "voice-profile-heading";
+    const title = document.createElement("h4");
     title.textContent = profile.display_name || "Компьютер";
+    const connection = this._profiles.find((item) => String(item.id) === String(profile.id));
+    if (connection) {
+      const state = document.createElement("span");
+      state.className = "badge " + (connection.last_error ? "error" : connection.available ? "ok" : "connection");
+      state.textContent = connection.last_error
+        ? "Нет связи"
+        : connection.available
+          ? "На связи"
+          : "Связь не проверена";
+      heading.append(title, state);
+    } else {
+      heading.append(title);
+    }
     const description = document.createElement("p");
     description.className = "muted";
-    description.textContent = "Алиса будет использовать это имя и выбранные фразы только для данного компьютера.";
-    card.append(title, description);
+    description.textContent = "Имя и фразы действуют только для этого компьютера.";
+    const headCopy = document.createElement("div");
+    headCopy.append(title, description);
+    heading.prepend(headCopy);
+    card.append(heading);
 
     const fields = document.createElement("div");
     fields.className = "fields-grid";
     fields.append(
       this._textField(
-        "Имя для Алисы",
+        "Как называть компьютер Алисе",
         "voice_alias",
         profile.alias || profile.display_name || "Компьютер",
         "например, основной компьютер",
         false
       ),
       this._checkboxField(
-        "Включить голосовое управление этим компьютером",
+        "Принимать команды для этого компьютера",
         "voice_enabled",
         profile.enabled !== false
       )
@@ -941,11 +1017,71 @@ class PcRemotePanel extends HTMLElement {
     const actionValues = profile.actions && typeof profile.actions === "object"
       ? profile.actions
       : {};
+    const regular = [];
+    const confirmed = [];
     for (const [key, rawAction] of Object.entries(actionValues)) {
       const action = rawAction && typeof rawAction === "object"
         ? rawAction
         : { enabled: Boolean(rawAction), phrases: [] };
-      actions.append(this._createVoiceAction(key, action));
+      const definition = this._voice?.action_definitions?.[key];
+      const requiresConfirmation = Boolean(definition?.requires_confirmation);
+      (requiresConfirmation ? confirmed : regular).push([key, action]);
+    }
+    const addGroup = (titleText, descriptionText, entries, dangerous) => {
+      if (!entries.length) {
+        return;
+      }
+      const group = document.createElement("section");
+      group.className = "voice-action-group";
+      const title = document.createElement("h4");
+      title.textContent = titleText;
+      const description = document.createElement("p");
+      description.className = "muted";
+      description.textContent = descriptionText;
+      const list = document.createElement("div");
+      list.className = "voice-action-list";
+      for (const [key, action] of entries) {
+        list.append(this._createVoiceAction(key, action, dangerous));
+      }
+      group.append(title, description, list);
+      actions.append(group);
+    };
+    addGroup(
+      "Обычные команды",
+      "Они выполняются сразу после фразы, например блокировка или выключение экрана.",
+      regular,
+      false
+    );
+    addGroup(
+      "Выключение и перезагрузка",
+      "Сначала Алиса назовёт действие и попросит подтвердить его отдельной фразой в течение 15 секунд. Это относится и к таймеру.",
+      confirmed,
+      true
+    );
+    if (confirmed.length) {
+      const phraseSettings = document.createElement("section");
+      phraseSettings.className = "voice-confirmation-settings";
+      const settingsTitle = document.createElement("h4");
+      settingsTitle.textContent = "Фразы подтверждения и отмены";
+      const settingsDescription = document.createElement("p");
+      settingsDescription.className = "muted";
+      settingsDescription.textContent = "Можно оставить готовый вариант или добавить свои. Алиса примет любую фразу из списка.";
+      phraseSettings.append(settingsTitle, settingsDescription);
+      phraseSettings.append(
+        this._createConfirmationPhraseRow(
+          "Подтвердить действие",
+          "Скажите одну из этих фраз в течение 15 секунд.",
+          "voiceConfirmationPhrases",
+          profile.confirmation_phrases
+        ),
+        this._createConfirmationPhraseRow(
+          "Отменить подтверждение",
+          "Эти фразы отменяют ожидающее действие.",
+          "voiceDeclinePhrases",
+          profile.decline_phrases
+        )
+      );
+      actions.append(phraseSettings);
     }
     if (!Object.keys(actionValues).length) {
       const text = document.createElement("p");
@@ -957,9 +1093,34 @@ class PcRemotePanel extends HTMLElement {
     return card;
   }
 
-  _createVoiceAction(key, action) {
+  _createConfirmationPhraseRow(labelText, helpText, dataAttribute, phrases) {
     const row = document.createElement("div");
     row.className = "voice-action";
+    row.classList.add("confirmation");
+    const label = document.createElement("label");
+    const title = document.createElement("span");
+    title.textContent = labelText;
+    label.append(title);
+    const textarea = document.createElement("textarea");
+    textarea.rows = 2;
+    textarea.dataset[dataAttribute] = "";
+    textarea.value = Array.isArray(phrases) ? phrases.join("\n") : "";
+    textarea.placeholder = "Одна фраза на строку";
+    textarea.setAttribute("aria-label", labelText);
+    row.append(label, textarea);
+    const help = document.createElement("small");
+    help.className = "voice-action-help";
+    help.textContent = helpText + " До 4 вариантов, по одному на строку.";
+    row.append(help);
+    return row;
+  }
+
+  _createVoiceAction(key, action, dangerous = false) {
+    const row = document.createElement("div");
+    row.className = "voice-action";
+    if (dangerous) {
+      row.classList.add("confirmation");
+    }
     row.dataset.voiceAction = key;
 
     const enabled = document.createElement("label");
@@ -975,11 +1136,15 @@ class PcRemotePanel extends HTMLElement {
     const phrases = document.createElement("textarea");
     phrases.dataset.voiceActionPhrases = key;
     phrases.rows = 2;
-    phrases.placeholder = "Одна фраза на строку";
+    phrases.placeholder = "Оставьте готовый вариант или впишите свой";
     phrases.setAttribute("aria-label", "Фразы для действия " + label.textContent);
     phrases.value = Array.isArray(action.phrases) ? action.phrases.join("\n") : "";
     phrases.disabled = Boolean(action.unavailable_reason);
     row.append(enabled, phrases);
+    const help = document.createElement("small");
+    help.className = "voice-action-help";
+    help.textContent = "До 4 вариантов, по одному на строку.";
+    row.append(help);
     if (action.unavailable_reason) {
       const reason = document.createElement("small");
       reason.className = "muted";
@@ -997,7 +1162,6 @@ class PcRemotePanel extends HTMLElement {
     }
     const labels = {
       wake: "Включить (WOL)",
-      status: "Проверить связь",
       lock: "Заблокировать",
       screen_off: "Выключить экран",
       cancel: "Отменить таймер",
@@ -1061,6 +1225,14 @@ class PcRemotePanel extends HTMLElement {
         id,
         alias: String(aliasInput?.value || "").trim(),
         enabled: Boolean(enabledInput?.checked),
+        confirmation_phrases: String(card.querySelector("[data-voice-confirmation-phrases]")?.value || "")
+          .split(/\r?\n/)
+          .map((phrase) => phrase.trim())
+          .filter(Boolean),
+        decline_phrases: String(card.querySelector("[data-voice-decline-phrases]")?.value || "")
+          .split(/\r?\n/)
+          .map((phrase) => phrase.trim())
+          .filter(Boolean),
         actions,
       });
     });
@@ -1078,7 +1250,7 @@ class PcRemotePanel extends HTMLElement {
     }
     await this._api("POST", "pc_remote/voice/setup", { confirm: true });
     await this._refreshVoice();
-    this._setNotice("Голосовая конфигурация подготовлена. Настройте фразы и нажмите «Применить и синхронизировать».", "success");
+    this._setNotice("Подготовка завершена. Выберите аккаунт и команды, затем нажмите «Сохранить и применить сценарии».", "success");
   }
 
   async _previewVoice() {
@@ -1105,7 +1277,7 @@ class PcRemotePanel extends HTMLElement {
 
     if (apply) {
       const accepted = window.confirm(
-        "Сохранить YAML PC Remote и синхронизировать голосовые сценарии с Яндексом?"
+      "Сохранить изменения PC Remote и отправить сценарии на синхронизацию с Яндексом? Сценарии других интеграций не изменятся."
       );
       if (!accepted) {
         await this._refreshVoice();
@@ -1119,7 +1291,12 @@ class PcRemotePanel extends HTMLElement {
           "Yandex.Station Intents не смог применить голосовые сценарии."
         );
       }
-      this._setNotice(applied.message || "Голосовые сценарии применены и отправлены на синхронизацию.", "success");
+      this._setNotice(
+        applied.sync_started
+          ? "Сценарии PC Remote сохранены. Home Assistant запустил синхронизацию с Яндексом."
+          : "Сценарии PC Remote сохранены и перечитаны. Запуск синхронизации не подтверждён.",
+        "success"
+      );
     } else {
       this._setNotice("Настройки Алисы сохранены.", "success");
     }
