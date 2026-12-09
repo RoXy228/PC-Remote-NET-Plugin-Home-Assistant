@@ -64,6 +64,7 @@ class PcRemotePanel extends HTMLElement {
       '.windows-note{margin-bottom:16px;padding:16px;border:1px solid var(--divider-color);border-radius:10px;background:var(--card-background-color,var(--primary-background-color));line-height:1.5}.profiles{display:grid;gap:16px}.profile-card,.empty-state,.voice-panel{border:1px solid var(--divider-color);border-radius:14px;background:var(--card-background-color,var(--primary-background-color))}.profile-card{overflow:hidden}.profile-content{padding:20px}.profile-header{justify-content:space-between;gap:16px;margin-bottom:12px}.badges{display:flex;flex-wrap:wrap;gap:8px}.badge{display:inline-flex;align-items:center;gap:8px;border-radius:8px;padding:6px 10px;background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:12px;white-space:nowrap}.badge.primary{color:var(--text-primary-color,#fff);background:var(--primary-color)}.badge.ok{color:var(--primary-text-color);background:var(--secondary-background-color)}.badge.error{color:var(--error-color);background:var(--secondary-background-color)}.badge.ok:before,.badge.error:before,.badge.connection:before{width:8px;height:8px;border-radius:50%;background:var(--success-color,#43a047);content:""}.badge.error:before{background:var(--error-color)}.badge.connection:before{background:var(--secondary-text-color)}.profile-status{margin:0 0 12px;color:var(--secondary-text-color);font-size:14px;line-height:1.5}' +
       'details{margin:16px 0;border-top:1px solid var(--divider-color);border-bottom:1px solid var(--divider-color)}summary{padding:14px 0;cursor:pointer;font-weight:500}.fields-grid{align-items:stretch;padding:0 0 16px}label.field{display:grid;flex:1 1 220px;gap:8px;color:var(--secondary-text-color);font-size:13px}label.field.checkbox-field{display:flex;align-items:center;gap:10px;padding-top:22px}input,select,textarea{width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--divider-color);border-radius:8px;color:var(--primary-text-color);background:var(--primary-background-color);font:inherit}input[type="checkbox"],input[type="radio"]{width:auto;min-height:auto;accent-color:var(--primary-color)}input[readonly]{opacity:.75}.command-section{display:grid;gap:12px;margin-top:20px}.command-section+.command-section{padding-top:20px;border-top:1px solid var(--divider-color)}.command-section h3{margin:0}.timer-row select{width:auto;min-width:112px}.empty-state{padding:32px;text-align:left}.empty-state h2{margin-bottom:8px}.voice-panel{margin-top:16px;overflow:hidden}.voice-panel pre,.voice-panel textarea{overflow:auto;max-height:420px;margin:12px 0;padding:12px;border:1px solid var(--divider-color);border-radius:8px;background:var(--code-editor-background-color,var(--secondary-background-color));color:var(--primary-text-color);white-space:pre-wrap}.voice-panel textarea{display:block;min-height:280px;resize:vertical;white-space:pre;font-family:var(--code-font-family,monospace)}.voice-panel>.profile-content{padding:24px}.voice-heading{margin-bottom:20px}.voice-heading p{max-width:780px;margin:8px 0 0}.voice-status{display:flex;align-items:center;gap:10px;margin:0 0 20px;padding:12px 16px;border:1px solid var(--divider-color);border-radius:10px;background:var(--secondary-background-color)}.voice-status-dot{width:10px;height:10px;flex:0 0 10px;border-radius:50%;background:var(--warning-color,#f4a000)}.voice-status-dot.ready{background:var(--success-color,#43a047)}.voice-step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:16px;padding:20px 0;border-top:1px solid var(--divider-color)}.step-index{display:grid;width:32px;height:32px;place-items:center;border:1px solid var(--primary-color);border-radius:50%;color:var(--primary-color);font-size:14px;font-variant-numeric:tabular-nums}.step-body>p{margin:0 0 16px}.voice-accounts,.voice-profile{margin:12px 0 0;padding:16px;border:1px solid var(--divider-color);border-radius:10px;background:var(--primary-background-color)}.voice-accounts h4{margin-bottom:6px}.voice-account-list{display:flex;flex-wrap:wrap;gap:8px}.voice-account-list label{display:flex;align-items:center;gap:10px;min-height:40px;padding:8px 12px;border:1px solid var(--divider-color);border-radius:8px;background:var(--secondary-background-color);cursor:pointer}.voice-account-list label:has(input:checked){border-color:var(--primary-color)}.voice-profile-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}.voice-profile-heading h4{font-size:16px}.voice-profile-heading p{margin:4px 0 0}.voice-profile .fields-grid{padding:12px 0 4px}.voice-profile label.field{flex:1 1 240px}.voice-profile .checkbox-field{padding:0!important}.voice-actions{display:grid;gap:20px;margin-top:16px}.voice-action-group{display:grid;gap:10px}.voice-action-group>p{margin:0 0 2px}.voice-action-list{display:grid;gap:8px}.voice-action{display:grid;grid-template-columns:minmax(190px,.72fr) minmax(260px,1.28fr);gap:12px;align-items:start;padding:12px;border:1px solid var(--divider-color);border-radius:10px;background:var(--secondary-background-color)}.voice-action.confirmation{border-left:3px solid var(--warning-color,#f4a000)}.voice-action label{display:flex;gap:10px;align-items:center;min-height:40px;color:var(--primary-text-color);font-size:14px}.voice-action textarea{min-height:64px;margin:0}.voice-action-help{grid-column:2;color:var(--secondary-text-color);font-size:12px;line-height:1.4}.voice-advanced{margin:16px 0 0;border-bottom:0}.voice-advanced>summary{padding:16px 0}.voice-advanced .button-row{margin:12px 0}.voice-apply{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;margin:16px 0 0;padding:20px 0 0;border-top:1px solid var(--divider-color)}.voice-apply p{margin:0}.voice-apply button{min-height:44px}.setup-card{margin:12px 0;padding:16px;border:1px solid var(--warning-color,#f4a000);border-left-width:4px;border-radius:10px;background:var(--secondary-background-color)}.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;clip-path:inset(50%)}' +
       '.voice-confirmation-settings{display:grid;gap:10px;margin-top:4px;padding:16px;border:1px solid var(--divider-color);border-radius:10px;background:var(--primary-background-color)}.voice-confirmation-settings h4,.voice-confirmation-settings>p{margin:0}' +
+      '.step-body,.voice-profile,.voice-actions,.voice-action-group,.voice-action-list{min-width:0}.voice-action{grid-template-columns:minmax(160px,.72fr) minmax(0,1.28fr)}.voice-action textarea{min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}' +
       '@media(max-width:720px){main{padding:16px}.toolbar .spacer{display:none}.toolbar>button{flex:1 1 144px}.profile-header{align-items:flex-start;flex-direction:column}.voice-panel>.profile-content{padding:16px}.voice-step{grid-template-columns:28px minmax(0,1fr);gap:12px;padding:16px 0}.step-index{width:28px;height:28px}.voice-action{grid-template-columns:1fr;gap:8px}.voice-action-help{grid-column:1}button{flex:1 1 auto}.voice-apply{align-items:stretch;flex-direction:column}.voice-apply button{width:100%}}' +
       '.utility-menu{flex:0 1 auto;margin:0;border:0}.utility-menu>summary{min-height:40px;padding:9px 14px;border:1px solid var(--divider-color);border-radius:8px;list-style:none;white-space:nowrap}.utility-menu>summary::-webkit-details-marker{display:none}.utility-menu[open]{flex-basis:100%;padding:12px;border:1px solid var(--divider-color);border-radius:10px;background:var(--card-background-color,var(--primary-background-color))}.utility-menu[open]>summary{display:inline-flex;align-items:center;min-height:auto;padding:0;border:0}.utility-menu>p{margin:10px 0}.danger-zone{margin-top:20px;border:1px solid var(--divider-color);border-radius:10px;padding:0 12px 12px}.danger-zone>summary{padding:12px 0;color:var(--error-color);list-style:none}.danger-zone>summary::-webkit-details-marker{display:none}.danger-zone>p{margin:0 0 12px}.danger-zone>button{border-color:var(--error-color)}' +
       '</style>' +
@@ -1019,21 +1020,30 @@ class PcRemotePanel extends HTMLElement {
       : {};
     const regular = [];
     const confirmed = [];
+    const shutdownTimers = [];
+    const rebootTimers = [];
     for (const [key, rawAction] of Object.entries(actionValues)) {
       const action = rawAction && typeof rawAction === "object"
         ? rawAction
         : { enabled: Boolean(rawAction), phrases: [] };
       const definition = this._voice?.action_definitions?.[key];
       const requiresConfirmation = Boolean(definition?.requires_confirmation);
-      (requiresConfirmation ? confirmed : regular).push([key, action]);
+      if (definition?.timer_minutes) {
+        (key.startsWith("shutdown_") ? shutdownTimers : rebootTimers).push([key, action]);
+      } else {
+        (requiresConfirmation ? confirmed : regular).push([key, action]);
+      }
     }
-    const addGroup = (titleText, descriptionText, entries, dangerous) => {
+    const addGroup = (titleText, descriptionText, entries, dangerous, expandable = false) => {
       if (!entries.length) {
         return;
       }
-      const group = document.createElement("section");
+      const group = document.createElement(expandable ? "details" : "section");
       group.className = "voice-action-group";
-      const title = document.createElement("h4");
+      const title = document.createElement(expandable ? "summary" : "h4");
+      if (expandable) {
+        group.open = entries === shutdownTimers;
+      }
       title.textContent = titleText;
       const description = document.createElement("p");
       description.className = "muted";
@@ -1054,11 +1064,25 @@ class PcRemotePanel extends HTMLElement {
     );
     addGroup(
       "Выключение и перезагрузка",
-      "Сначала Алиса назовёт действие и попросит подтвердить его отдельной фразой в течение 15 секунд. Это относится и к таймеру.",
+      "Эти команды выполняются без таймера. Сначала Алиса назовёт действие и попросит подтвердить его отдельной фразой в течение 15 секунд.",
       confirmed,
       true
     );
-    if (confirmed.length) {
+    addGroup(
+      "Таймер выключения",
+      "Включите нужные интервалы и задайте фразы для каждого. Например: «выключи компьютер через 30 минут». Алиса попросит подтверждение, затем запустит таймер. Для отмены используйте команду «Отменить таймер ПК».",
+      shutdownTimers,
+      true,
+      true
+    );
+    addGroup(
+      "Таймер перезагрузки",
+      "Перезагрузка через 15, 30, 60, 90 или 120 минут. Для каждого интервала можно задать свои фразы. Запуск также требует подтверждения.",
+      rebootTimers,
+      true,
+      true
+    );
+    if (confirmed.length || shutdownTimers.length || rebootTimers.length) {
       const phraseSettings = document.createElement("section");
       phraseSettings.className = "voice-confirmation-settings";
       const settingsTitle = document.createElement("h4");

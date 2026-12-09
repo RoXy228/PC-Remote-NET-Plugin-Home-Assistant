@@ -111,6 +111,15 @@ VOICE_ACTIONS: Final[dict[str, dict[str, Any]]] = {
         "requires_confirmation": True,
     },
 }
+for _action_key, _verb in (("shutdown", "Выключить"), ("reboot", "Перезагрузить")):
+    for _minutes in sorted(TIMER_MINUTES):
+        VOICE_ACTIONS[f"{_action_key}_{_minutes}"] = {
+            "label": f"{_verb} через {_minutes} минут",
+            "command": f"{VOICE_ACTIONS[_action_key]['command']}:{_minutes}",
+            "dangerous": True,
+            "requires_confirmation": True,
+            "timer_minutes": _minutes,
+        }
 
 _SAFE_COMMANDS: Final = frozenset({"WAKE", "LOCK", "SCREEN_OFF", "CANCEL"})
 _DANGEROUS_COMMAND_RE: Final = re.compile(r"^(SHUTDOWN|REBOOT)(?::(15|30|60|90|120))?$")
@@ -341,12 +350,23 @@ class VoiceController:
             if not isinstance(saved_actions, dict):
                 raise VoiceConfigurationError("actions должен быть объектом")
             actions: dict[str, dict[str, Any]] = {}
-            for action_key in VOICE_ACTIONS:
+            for action_key, definition in VOICE_ACTIONS.items():
                 saved_action = saved_actions.get(action_key, {})
                 if not isinstance(saved_action, dict):
                     raise VoiceConfigurationError(f"Настройка действия {action_key} должна быть объектом")
                 wake_available = bool(profile.wol_enabled and profile.mac)
                 default_action_enabled = wake_available if action_key == "wake" else True
+                if "timer_minutes" in definition:
+                    # Старые таймеры наследовали фразу и доступность основной команды.
+                    # Сохраняем это при обновлении, затем разрешаем менять их отдельно.
+                    base_action = actions[action_key.rsplit("_", 1)[0]]
+                    default_action_enabled = base_action["enabled"]
+                    default_phrases = [
+                        f"{phrase} через {definition['timer_minutes']} минут"
+                        for phrase in base_action["phrases"]
+                    ]
+                else:
+                    default_phrases = defaults[action_key]
                 action_enabled = _bool(
                     saved_action.get("enabled"), default_action_enabled
                 )
@@ -355,7 +375,7 @@ class VoiceController:
                 # the user's saved choice remains in storage.
                 if action_key == "wake" and not wake_available:
                     action_enabled = False
-                raw_phrases = saved_action.get("phrases", defaults[action_key])
+                raw_phrases = saved_action.get("phrases", default_phrases)
                 if isinstance(raw_phrases, str):
                     raw_phrases = [raw_phrases]
                 if not isinstance(raw_phrases, list):
@@ -384,7 +404,8 @@ class VoiceController:
                 actions[action_key] = action
             has_destructive_voice_action = enabled and any(
                 actions[action_key]["enabled"] and actions[action_key]["phrases"]
-                for action_key in ("shutdown", "reboot")
+                for action_key, definition in VOICE_ACTIONS.items()
+                if definition["requires_confirmation"]
             )
             if has_destructive_voice_action and not confirmation_phrases:
                 raise VoiceConfigurationError(
@@ -518,7 +539,6 @@ class VoiceController:
             if not profile_settings["enabled"]:
                 continue
             profile_id = profile_settings["id"]
-            alias = profile_settings["alias"]
             has_dangerous = False
             for action_key, definition in VOICE_ACTIONS.items():
                 action_settings = profile_settings["actions"][action_key]
@@ -536,15 +556,6 @@ class VoiceController:
                 )
                 if definition["dangerous"]:
                     has_dangerous = True
-                    # Timers stay explicit.  An alternative trigger for the
-                    # base command remains an extra phrase; timers use the
-                    # primary phrase so every generated command is obvious.
-                    for minutes in sorted(TIMER_MINUTES):
-                        add_intent(
-                            f"{phrases[0]} через {minutes} минут",
-                            "pc_remote.voice_command",
-                            self._voice_data(profile_id, f"{command}:{minutes}"),
-                        )
             if has_dangerous:
                 any_dangerous_action = True
 
@@ -555,7 +566,8 @@ class VoiceController:
                     or not any(
                         profile_settings["actions"][action_key]["enabled"]
                         and profile_settings["actions"][action_key]["phrases"]
-                        for action_key in ("shutdown", "reboot")
+                        for action_key, definition in VOICE_ACTIONS.items()
+                        if definition["requires_confirmation"]
                     )
                 ):
                     continue
@@ -1372,11 +1384,13 @@ class VoiceController:
         suffix = "Подтверждено. " if confirmed else ""
         if command.startswith("SHUTDOWN"):
             if ":" in command:
-                return f"{suffix}Выключение {name} запланировано."
+                minutes = command.split(":", 1)[1]
+                return f"{suffix}Выключение {name} запланировано через {minutes} минут."
             return f"{suffix}Выключаю {name}."
         if command.startswith("REBOOT"):
             if ":" in command:
-                return f"{suffix}Перезагрузка {name} запланирована."
+                minutes = command.split(":", 1)[1]
+                return f"{suffix}Перезагрузка {name} запланирована через {minutes} минут."
             return f"{suffix}Перезагружаю {name}."
         return {
             "LOCK": f"Блокирую {name}.",
